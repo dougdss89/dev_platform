@@ -29,6 +29,7 @@ from dev_platform.transformers.address import StandardizeAddressTransformer
 from dev_platform.transformers.dedup import DeduplicateTransformer
 from dev_platform.transformers.email import EmailFlagTransformer
 from dev_platform.transformers.filters import FilterInvalidTransformer
+from dev_platform.transformers.lowercasecolumns import LowercaseColumnNames
 from dev_platform.transformers.metadata import DropColumnsTransformer, MetadataTransformer
 from dev_platform.transformers.normalizeagebydate import DeriveAgeByDate
 from dev_platform.transformers.normalizegender import NormalizeGender
@@ -89,7 +90,6 @@ def build_customer_trusted(spark: SparkSession, catalog: str) -> Pipeline:
             # 2) generic normalization
             LoggingTransformer(CleanStringsTransformer(columns=["city", "statename", "firstname", "lastname"])),
             LoggingTransformer(NormalizeString(columns=["city", "statename", "firstname", "lastname", "persontype"])),
-            LoggingTransformer(NormalizeString(columns=["city", "statename", "firstname", "lastname", "persontype"])),
             LoggingTransformer(StandardizeAddressTransformer("addressline1")),
             # 3) customer domain-specific transformation
             LoggingTransformer(NormalizePhoneTransformer()),
@@ -114,7 +114,45 @@ def build_customer_trusted(spark: SparkSession, catalog: str) -> Pipeline:
             LoggingTransformer(NormalizeMaritalStatus(columns=["MaritalStatus"])),
             LoggingTransformer(EmailFlagTransformer(columns=["emailaddress"])),
             LoggingTransformer(FillNullValues(columns=["addressline2", "custaddress"])),
-            LoggingTransformer(DropColumnsTransformer(columns=RAW_METADATA_COLUMNS)),
+            LoggingTransformer(
+                LowercaseColumnNames(
+                    [
+                        "CountryRegionName",
+                        "TotalPurchaseYTD",
+                        "DateFirstPurchase",
+                        "BirthDate",
+                        "MaritalStatus",
+                        "YearlyIncome",
+                        "Gender",
+                        "TotalChildren",
+                        "NumberChildrenAtHome",
+                        "Education",
+                        "Occupation",
+                        "HomeOwnerFlag",
+                        "NumberCarsOwned",
+                    ]
+                )
+            ),
+            LoggingTransformer(
+                DropColumnsTransformer(
+                    columns=[
+                        "CountryRegionName",
+                        "TotalPurchaseYTD",
+                        "DateFirstPurchase",
+                        "BirthDate",
+                        "MaritalStatus",
+                        "YearlyIncome",
+                        "Gender",
+                        "TotalChildren",
+                        "NumberChildrenAtHome",
+                        "Education",
+                        "Occupation",
+                        "HomeOwnerFlag",
+                        "NumberCarsOwned",
+                        RAW_METADATA_COLUMNS,
+                    ]
+                )
+            ),
         ],
         writer=LoggingWriter(
             TableMergeWriter(
