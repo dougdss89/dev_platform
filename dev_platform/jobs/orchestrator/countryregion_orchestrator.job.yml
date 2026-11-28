@@ -1,0 +1,34 @@
+# Orchestrator — ORDERS the layers (inter-layer) via run_job_task.
+# Runs no code of its own: each task simply triggers a layer job and waits.
+# The raw -> trusted -> (enriched) order is defined by `depends_on` between tasks.
+#   run raw-ingestion
+#        │
+#        ▼
+#   run trusted-build
+#        │
+#        ▼
+#   apply-metadata (descriptions and tags)
+#
+# At the orchestration level, this is the analog of the transformer list inside
+# a factory: here we sequence entire jobs rather than individual transformations.
+resources:
+  jobs:
+    countryregion_orchestrator:
+      name: COUNTRYREGION_ORCHESTRATOR
+      tasks:
+        # No SEED task: countryregion has no seeder, its landing data is provided externally.
+        - task_key: RAW_COUNTRYREGION_INGESTION
+          run_job_task:
+            job_id: ${resources.jobs.raw_countryregion_ingestion.id}
+            
+        - task_key: TRUSTED
+          depends_on:
+            - task_key: RAW_COUNTRYREGION_INGESTION
+          run_job_task:
+            job_id: ${resources.jobs.trusted_countryregion_ingestion.id}
+
+        - task_key: APPLY_METADATA
+          depends_on:
+            - task_key: TRUSTED
+          run_job_task:
+            job_id: ${resources.jobs.apply_metadata.id}

@@ -1,0 +1,16 @@
+# Stateprovince = states and provinces with the country/region each one belongs to.
+# Descriptions say what differs between raw (as landed) and trusted (normalized).
+# Table-level tags (domain, sensitivity, ...) live in conf/data_tags.yml.
+dataset: stateprovince
+description: >-
+  States and provinces with their state code and country/region code.
+  Raw keeps every landed row; trusted keeps one normalized row per state or province.
+columns:
+  stateprovinceid:
+    description: State or province identifier. Merge key of the trusted table.
+  name:
+    description: State or province name. Trusted is trimmed and lowercase.
+  stateprovincecode:
+    description: Code of the state or province. Trusted is trimmed and lowercase. Clustering column of the trusted table.
+  countryregioncode:
+    description: Code of the country/region the state or province belongs to. Trusted is trimmed and lowercase. Clustering column of the trusted table.
