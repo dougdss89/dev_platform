@@ -44,6 +44,10 @@ hr-salesperson-ingest = "dev_platform.entrypoints.humanresources.hr_salesperson_
 hr-salesperson-trusted = "dev_platform.entrypoints.humanresources.hr_salesperson_trusted:main"
 buyer-ingest = "dev_platform.entrypoints.buyer.buyer_ingest:main"
 buyer-trusted = "dev_platform.entrypoints.buyer.buyer_trusted:main"
+stateprovince-ingest = "dev_platform.entrypoints.regions.stateprovince_ingest:main"
+stateprovince-trusted = "dev_platform.entrypoints.regions.stateprovince_trusted:main"
+countryregion-ingest = "dev_platform.entrypoints.regions.countryregion_ingest:main"
+countryregion-trusted = "dev_platform.entrypoints.regions.countryregion_trusted:main"
 
 
 

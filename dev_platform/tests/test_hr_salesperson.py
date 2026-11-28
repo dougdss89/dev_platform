@@ -10,7 +10,7 @@ from decimal import Decimal as D
 from typing import Any
 
 from pyspark.sql import DataFrame, SparkSession
-from pyspark.sql.types import DateType, DecimalType, IntegerType, StringType, StructField, StructType
+from pyspark.sql.types import DateType, DecimalType, IntegerType, StringType, StructField, StructType, TimestampType
 from pyspark.testing import assertDataFrameEqual
 
 from dev_platform.domains.humanresources.hr_salesperson_pipeline import build_hr_salesperson_trusted
@@ -211,6 +211,7 @@ RAW_SCHEMA = StructType(
         StructField("salesquota", MONEY),
         StructField("bonus", MONEY),
         StructField("commissionpct", DecimalType(10, 4)),
+        StructField("inserted_date", TimestampType()),  # dedup tie-breaker, dropped in trusted
     ]
 )
 
@@ -220,6 +221,7 @@ def _raw_row(i: int, title: str, territory, region, continent, country, quota, b
         i, f"adventure-works\\user{i}", f" First{i} ", "Last", "M", "S",
         dt.date(1980, 5, 1), dt.date(2010, 3, 1), 1, 1, "Sales and Marketing", "Sales",
         title, territory, region, continent, country, quota, bonus, commission,
+        dt.datetime(2026, 1, 1),
     )  # fmt: skip
 
 

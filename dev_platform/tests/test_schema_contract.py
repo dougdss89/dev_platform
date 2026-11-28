@@ -58,14 +58,14 @@ def test_trusted_schema_contract(spark: SparkSession):
     dtypes = dict(df.dtypes)
     assert dtypes["customerid"] == "bigint"
     assert dtypes["phonenumber"] == "string"
-    assert dtypes["HomeOwnerFlag"] == "boolean"
+    assert dtypes["homeownerflag"] == "boolean"
     assert dtypes["minincome"] == "decimal(18,2)"
     assert dtypes["maxincome"] == "decimal(18,2)"
     assert dtypes["BirthDate_age"] == "int"
     row = df.first()
     assert row is not None
     assert row["incomeclass"] == "middle"
-    assert row["Gender"] == "male"
-    assert row["MaritalStatus"] == "married"
+    assert row["gender"] == "male"
+    assert row["maritalstatus"] == "married"
     for col in RAW_METADATA_COLUMNS:
         assert col not in df.columns, f"source metadata column should not remain: {col}"

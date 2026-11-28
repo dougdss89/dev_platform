@@ -1,0 +1,16 @@
+# Countryregion = sales territories and the country/region each one covers.
+# Descriptions say what differs between raw (as landed) and trusted (normalized).
+# Table-level tags (domain, sensitivity, ...) live in conf/data_tags.yml.
+dataset: countryregion
+description: >-
+  Sales territories with their country/region code and group.
+  Raw keeps every landed row; trusted keeps one normalized row per territory.
+columns:
+  territoryid:
+    description: Territory identifier. Merge key of the trusted table.
+  name:
+    description: Territory name. Trusted is trimmed and lowercase.
+  countryregioncode:
+    description: Code of the country/region the territory belongs to. Trusted is trimmed and lowercase. Clustering column of the trusted table.
+  group:
+    description: Geographic group the territory belongs to. Trusted is trimmed and lowercase. Clustering column of the trusted table.

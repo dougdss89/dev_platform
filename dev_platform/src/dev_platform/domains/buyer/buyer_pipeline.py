@@ -1,7 +1,8 @@
-""" Buyer pipeline.
-    landing (parquet in volume)  --build_buyer_raw_ingestion-->  raw
-    raw                          --build_buyer_trusted------->    trusted
+"""Buyer pipeline.
+landing (parquet in volume)  --build_buyer_raw_ingestion-->  raw
+raw                          --build_buyer_trusted------->    trusted
 """
+
 from pyspark.sql import SparkSession
 from pyspark.sql.types import BooleanType
 import pyspark.sql.functions as F
@@ -29,73 +30,99 @@ RAW_METADATA_COLUMNS = [
     "__metadata__",
 ]
 
+
 def build_buyer_raw_ingestion(spark: SparkSession, catalog: str, landing_catalog: str = "example") -> Pipeline:
-    
-    """ 
+    """
     Pipeline landing to raw: persists data as-is + ingestion metadata
     """
-    
+
     return Pipeline(
         name="buyer_landing_to_raw",
-        
-        reader = LoggingReader(VolumeParquetReader.for_landing(
-            spark,
-            catalog = landing_catalog,
-            dataset= "buyer",
-            options = {"mergeSchema": "true"},
-        )),
-        
-        transformers=[LoggingTransformer(MetadataTransformer(dataset = "buyer")), 
-                      LoggingTransformer(AuditTransformer(layer = "raw")),
-                    ],
-        
-        writer = LoggingWriter(TableWriter(spark, 
-                                           table = f"{catalog}.raw.buyer",
-                                           mode = "append",
-                                           options={"mergeSchema": "true"},))
+        reader=LoggingReader(
+            VolumeParquetReader.for_landing(
+                spark,
+                catalog=landing_catalog,
+                dataset="buyer",
+                options={"mergeSchema": "true"},
+            )
+        ),
+        transformers=[
+            LoggingTransformer(MetadataTransformer(dataset="buyer")),
+            LoggingTransformer(AuditTransformer(layer="raw")),
+        ],
+        writer=LoggingWriter(
+            TableWriter(
+                spark,
+                table=f"{catalog}.raw.buyer",
+                mode="append",
+                options={"mergeSchema": "true"},
+            )
+        ),
     )
-    
-def build_buyer_trusted(spark: SparkSession, catalog: str) -> Pipeline:
-    
-    """ raw to trusted generic normalization """
-    
-    return Pipeline(
-        name = "buyer_raw_to_trusted",
-        reader = LoggingReader(TableReader(spark, table = f"{catalog}.raw.buyer")),
-        writer = LoggingWriter(TableMergeWriter(spark,
-                                                table = f"{catalog}.trusted.buyer",
-                                                merge_key = "businessentityid",
-                                                schema_evolution = True,
-                                                cluster_by = ["jobtitle", "departmentid", "groupname"],
-                                            )),
-        
-        transformers = [LoggingTransformer(DeduplicateTransformer(keys="businessentityid",
-                                                                order_by=["inserted_date", 
-                                                                          "startdate",
-                                                                          "ratechangedate"])),
 
-                        
-                        LoggingTransformer(CastTypesTransformer(schema_map={"salariedflag": BooleanType(),
-                                                                            "currentflag": BooleanType()})),
-                       
-                        LoggingTransformer(CleanStringsTransformer(["firstname",
-                                                                   "lastname",
-                                                                   "loginid",
-                                                                   "maritalstatus",
-                                                                   "gender",
-                                                                   "jobtitle",
-                                                                   "name",
-                                                                   "groupname",])),
-                       
-                        LoggingTransformer(FilterInvalidTransformer(rules=[F.col("businessentityid").isNotNull(), 
-                                                                           F.col("firstname").isNotNull(),
-                                                                           F.col("birthdate").isNotNull(),
-                                                                           F.col("hiredate").isNotNull()
-                                                                        ])),
-                        LoggingTransformer(NormalizeGender(["gender"])),
-                        LoggingTransformer(NormalizeMaritalStatus(["maritalstatus"])),
-                        LoggingTransformer(DeriveAgeByDate(["birthdate","hiredate"])),
-                        LoggingTransformer(DropColumnsTransformer(columns=RAW_METADATA_COLUMNS)),
-                        LoggingTransformer(ExtractPrefixLogin(["loginid"])),
-                        
-                ])
+
+def build_buyer_trusted(spark: SparkSession, catalog: str) -> Pipeline:
+    """raw to trusted generic normalization"""
+
+    return Pipeline(
+        name="buyer_raw_to_trusted",
+        reader=LoggingReader(TableReader(spark, table=f"{catalog}.raw.buyer")),
+        writer=LoggingWriter(
+            TableMergeWriter(
+                spark,
+                table=f"{catalog}.trusted.buyer",
+                merge_key="businessentityid",
+                schema_evolution=True,
+                cluster_by=["jobtitle", "departmentid", "groupname"],
+            )
+        ),
+        transformers=[
+            LoggingTransformer(
+                DeduplicateTransformer(
+                    keys="businessentityid",
+                    order_by=[
+                        "inserted_date",
+                        "startdate",
+                        "ratechangedate",
+                    ],
+                )
+            ),
+            LoggingTransformer(
+                CastTypesTransformer(
+                    schema_map={
+                        "salariedflag": BooleanType(),
+                        "currentflag": BooleanType(),
+                    },
+                )
+            ),
+            LoggingTransformer(
+                CleanStringsTransformer(
+                    [
+                        "firstname",
+                        "lastname",
+                        "loginid",
+                        "maritalstatus",
+                        "gender",
+                        "jobtitle",
+                        "name",
+                        "groupname",
+                    ]
+                )
+            ),
+            LoggingTransformer(
+                FilterInvalidTransformer(
+                    rules=[
+                        F.col("businessentityid").isNotNull(),
+                        F.col("firstname").isNotNull(),
+                        F.col("birthdate").isNotNull(),
+                        F.col("hiredate").isNotNull(),
+                    ]
+                )
+            ),
+            LoggingTransformer(NormalizeGender(["gender"])),
+            LoggingTransformer(NormalizeMaritalStatus(["maritalstatus"])),
+            LoggingTransformer(DeriveAgeByDate(["birthdate", "hiredate"])),
+            LoggingTransformer(DropColumnsTransformer(columns=RAW_METADATA_COLUMNS)),
+            LoggingTransformer(ExtractPrefixLogin(["loginid"])),
+        ],
+    )
