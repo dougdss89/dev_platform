@@ -5,16 +5,15 @@ from dev_platform.core.common.transformer import BaseTransformer
 
 
 class CalculateSalesManagerBonus(BaseTransformer):
+    """Fill sales manager bonus with a multiple of the highest bonus in the same region"""
 
-    """ Fill sales manager bonus with a multiple of the highest bonus in the same region """
-
-    def __init__(self,
-                 rules: dict[str, tuple[str, float]],
-                 title_column: str = "jobtitle",
-                 region_column: str = "continentname",
-                 column: str = "bonus",
-                ):
-
+    def __init__(
+        self,
+        rules: dict[str, tuple[str, float]],
+        title_column: str = "jobtitle",
+        region_column: str = "continentname",
+        column: str = "bonus",
+    ):
         # rules: {job title prefix: (region value, multiplier over the region max)}
         self._rules = rules
         self._title_column = title_column
@@ -22,19 +21,16 @@ class CalculateSalesManagerBonus(BaseTransformer):
         self._column = column
 
     def transform(self, df: DataFrame) -> DataFrame:
-
         title = F.col(self._title_column)
         dtype = df.schema[self._column].dataType
 
-        region_of_title = F.coalesce(*[
-            F.when(title.like(f"{prefix}%"), F.lit(region))
-            for prefix, (region, _) in self._rules.items()
-        ])
-        
-        multiplier_of_title = F.coalesce(*[
-            F.when(title.like(f"{prefix}%"), F.lit(multiplier))
-            for prefix, (_, multiplier) in self._rules.items()
-        ])
+        region_of_title = F.coalesce(
+            *[F.when(title.like(f"{prefix}%"), F.lit(region)) for prefix, (region, _) in self._rules.items()]
+        )
+
+        multiplier_of_title = F.coalesce(
+            *[F.when(title.like(f"{prefix}%"), F.lit(multiplier)) for prefix, (_, multiplier) in self._rules.items()]
+        )
 
         region_max = df.groupBy(F.col(self._region_column).alias("_region")).agg(
             F.max(self._column).alias("_region_max")
