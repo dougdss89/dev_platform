@@ -5,6 +5,10 @@ variables:
   catalog:
     description: The catalog the resources use (set per target)
 
+  landing_catalog:
+    default: example
+    description: Catalog hosting the landing volume read by the raw ingestion (prod reads the Delta Sharing catalog from dev).
+
   raw_schema:
     default: raw
     description: Raw layer where data lands as-is. Don't do any transformation here.

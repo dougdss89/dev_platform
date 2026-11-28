@@ -28,6 +28,18 @@ variable "landing_volume_path" {
   default     = "example.raw.landing_data"
 }
 
+variable "shared_landing_catalog" {
+  description = "Catalog created from the Delta Sharing share that exposes dev's landing volume (read-only)."
+  type        = string
+  default     = "landing_from_dev"
+}
+
+variable "grant_shared_landing" {
+  description = "Grant the service principal read access to the shared landing catalog (true only in prd)."
+  type        = bool
+  default     = false
+}
+
 variable "create_landing_volume" {
   description = "Create the managed landing volume (true only where it does not exist yet, i.e. prd)."
   type        = bool

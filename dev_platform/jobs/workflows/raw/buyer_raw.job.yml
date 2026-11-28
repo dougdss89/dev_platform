@@ -14,6 +14,7 @@ resources:
             entry_point: buyer-ingest
             parameters:
               - ${var.catalog}
+              - ${var.landing_catalog}
           environment_key: default
 
       environments:
