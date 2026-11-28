@@ -13,6 +13,7 @@ Uma seção por dia, e dentro dela uma subseção por PR (PRs parecidos viram um
 - [2026-11-14 e 2026-11-15: novo workspace de prd](#2026-11-14-e-2026-11-15--novo-workspace-de-prd)
 - [2026-11-16 a 2026-11-22: prd no ar, histórico limpo e domínio HR](#2026-11-16-a-2026-11-22--prd-no-ar-histórico-limpo-e-domínio-hr)
 - [2026-11-27: domínio buyer](#2026-11-27--domínio-buyer)
+- [2026-11-28: regions, CI e landing do prd via Delta Sharing](#2026-11-28--regions-ci-e-landing-do-prd-via-delta-sharing)
 
 ## Como consolidar no fim do dia
 
@@ -331,3 +332,39 @@ Só tenho o que os commits e a sessão registraram. O PR do buyer ainda não foi
 - **Ruff e argumentos em coluna:** não existe opção para quebrar a partir de N argumentos. O que força um por linha é a vírgula depois do último argumento (magic trailing comma). Testado com o ruff 0.13.0 e `line-length = 120`. O formato com `LoggingReader(VolumeParquetReader.for_landing(` colado não é gerado: cada nível de chamada ganha a sua linha.
 - **Pendente:** abrir o PR da `feat/buyer`, rodar `BUYER_ORCHESTRATOR` em dev e conferir a contagem do `trusted.buyer` (12 linhas ou mais, conforme o seed sortear).
 - **Pendente:** mesmos itens abertos de 2026-11-22 (landing do prd, `terraform import`, prod antigo, versão do CLI).
+
+
+## 2026-11-28 — regions, CI e landing do prd via Delta Sharing
+
+Só tenho o que os commits, o CI e a sessão registraram. Não há registro de execução de orchestrator em prd depois do deploy.
+
+### PR #54 (`feat/region`, 14 commits, mergeado às 21:33Z) — stateprovince, countryregion, lowercase e landing do prd
+- **O que mudou:**
+  - Domínios `stateprovince` e `countryregion` (landing → raw → trusted): pipelines, entrypoints `*-ingest` e `*-trusted`, jobs de raw e trusted, orchestrators sem a task `SEED` (não há seeder; o landing vem de fora) e entradas em `conf/data_catalog/`. `stateprovince` usa a chave `stateprovinceid` e `countryregion` usa `territoryid`.
+  - `LowercaseColumnNames` (genérico, aceita a lista de colunas ou, sem argumento, todas) e `DropColumnsTransformer` aceitando listas aninhadas (`["a", RAW_METADATA_COLUMNS]`).
+  - Trusted do salesperson com `DeduplicateTransformer` por `businessentityid` (vence o `inserted_date` mais recente).
+  - Prd passa a ler o landing de `landing_from_dev` (catálogo criado a partir do share): variável `landing_catalog` (padrão `example`; o target `prod` usa `landing_from_dev`), repassada como 2º parâmetro dos 5 jobs de raw e lida como `sys.argv[2]` nos 5 entrypoints de ingest.
+  - Terraform: `infra/shared_landing.tf` (`USE_CATALOG`, `USE_SCHEMA` e `READ_VOLUME` do service principal de prd em `landing_from_dev`), com as variáveis `grant_shared_landing` (padrão `false`) e `shared_landing_catalog`. Aplicado no workspace `prd`: 3 recursos criados; `grants get` confirmou os 3 grants.
+- **Motivo:** completar os domínios de referência, padronizar nomes de coluna no trusted e fazer o raw de prd ler os dados de dev (o volume `example` de prd só tinha o que o seed gravou: buyer, customer e salesperson).
+- **Erros e correções:**
+  - Trusted do salesperson falhava com `DELTA_MULTIPLE_SOURCE_ROW_MATCHING_TARGET_ROW_IN_MERGE` → o raw é `append` e relê o landing inteiro, então `businessentityid` se repete (3 linhas por id em `advworks_dev.raw.salesperson`) → `DeduplicateTransformer` antes do `DropColumnsTransformer`. A primeira consulta deu vazio porque rodei em `advworks` (catálogo do prod); o dev usa `advworks_dev`.
+  - `ruff check format dev_platform/` → `E902 No such file or directory` → `format` foi lido como caminho de arquivo; são dois subcomandos: `ruff check` e `ruff format`.
+  - Revisão do stateprovince antes do CI: `LowercaseColumnNames([...])` com lista dava `TypeError`; `DropColumnsTransformer([..., RAW_METADATA_COLUMNS])` não removia os metadados e apagava as colunas do `cluster_by`; chave `businessentityid` copiada do buyer (a correta é `stateprovinceid`); entry points fora do `pyproject.toml`; orchestrator apontando para `stateprovince_seed`, que não existe. O `bundle validate` não pegou nenhum deles.
+  - CI falhou 3 vezes (fixtures, não os pipelines): `AMBIGUOUS_REFERENCE` em `YearlyIncome` (a fixture tinha `yearlyincome` e `YearlyIncome` e o lowercase juntou as duas); `UNRESOLVED_COLUMN inserted_date` no teste end-to-end do salesperson (a fixture não tinha a coluna que o dedup usa); `KeyError 'HomeOwnerFlag'` e depois `'minincome'` no `test_schema_contract` (a fixture foi para minúsculo, mas o `ColumnValidator` compara o nome exato e o pipeline espera CamelCase na entrada). Correção: voltar a fixture ao CamelCase do raw real e conferir as saídas em minúsculo. Suíte final: 58 passando.
+- **O que aprendi:**
+  - `pytest` local com `databricks-connect` no venv não cria SparkSession; o jeito de reproduzir o CI é `UV_PROJECT_ENVIRONMENT=<dir> uv run --only-group test pytest`.
+  - O Spark prefere o nome com a caixa exata quando há `yearlyincome` e `YearlyIncome`; depois de `toDF` em minúsculo as duas viram o mesmo nome e a ambiguidade é real.
+  - O `ColumnValidator` é sensível à caixa; `withColumn` num nome existente mantém o nome que já estava no DataFrame.
+  - Rodar o teste antes de dar o CI como resolvido: três rodadas de CI vermelhas saíram de correções que eu não tinha executado.
+- **O que melhorar:** o raw continua `append` com leitura do landing inteiro; ingestão incremental (Auto Loader) resolveria. O `DropColumnsTransformer` do customer ainda lista nomes em CamelCase depois do lowercase, então não remove essas colunas.
+
+### Fora de PR (2026-11-28)
+- **Delta Sharing dev → prd:** o recipient `dbk_prd_share` (autenticação `EMAIL`) não enviou nada, porque o Databricks não manda o link de ativação por e-mail. Para dois workspaces Databricks o caminho é D2D: em dev, `CREATE RECIPIENT prd_recipient USING ID '<sharing identifier do prd>'`, `CREATE SHARE landing_share`, `ALTER SHARE ... ADD VOLUME example.raw.landing_data` e `GRANT SELECT ON SHARE ... TO RECIPIENT`. O provider não aparecia em prd porque ninguém tinha `USE_PROVIDER` no metastore (o grupo de admins do workspace só tinha `CREATE_PROVIDER`, `CREATE_RECIPIENT` e `CREATE_SHARE`, e o dono do metastore era outro principal). Depois de conceder as permissões à minha conta, o provider `doug` apareceu e `CREATE CATALOG landing_from_dev USING SHARE` funcionou. O catálogo do share é somente leitura, então o seed não pode gravar nele.
+- **Seed em prd:** os jobs de seed continuam gravando no `example` de cada ambiente. Em dev, o `example` é a origem do share, então o que o seed de dev grava chega ao raw de prd. Em prd, o seed grava num volume que o raw não lê mais, e os orchestrators de buyer, customer e salesperson ainda têm a task `SEED`.
+- **Credenciais de dev em prd:** não servem; são contas e metastores diferentes (`218dc433…` e `b38b154c…`) e o service principal de dev não existe em prd.
+- **Fluxo de CI/CD:** o merge no `main` já dispara o `cd.yml` e faz `bundle deploy -t prod`; o deploy do #54 deu SUCCESS em 29s. O CD não roda jobs nem Terraform. O environment `prod` não tem revisores obrigatórios e não consegui ler proteção de branch no `main`, então o CI não bloqueia o merge. Não há Git folder em dev nem em prd (`repos list` vazio); os jobs `PRD_*` vêm do CD.
+- **Pendente:** decidir se a task `SEED` sai dos orchestrators de prd (mantendo o seed em dev).
+- **Pendente:** rodar um orchestrator em prd e conferir que o raw lê `/Volumes/landing_from_dev/raw/landing_data/<dataset>`; `stateprovince` e `countryregion` dependem de o landing existir no share.
+- **Pendente:** melhorar o CI/CD: exigir o check do CI no `main`, revisores no environment `prod`, `paths-ignore` para docs e `concurrency` no CD, `ruff` no CI (hoje há 28 erros antigos no `src/`) e `terraform plan` no PR (antes, backend remoto do state).
+- **Pendente:** `bundle validate -t prod` depois das mudanças de `landing_catalog` só rodou no CI do PR; conferir o resultado do CI desse PR.
+- **Pendente:** itens de 2026-11-22 que continuam abertos (`terraform import databricks_catalog.this advworks_dev`, backend remoto, prod antigo, versão do CLI). O item do landing do prd foi resolvido pelo share.
