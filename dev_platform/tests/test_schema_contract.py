@@ -30,9 +30,10 @@ def test_trusted_schema_contract(spark: SparkSession):
         StructField("gender", StringType()),
     ]
     # Some metadata columns (e.g. YearlyIncome) are also real source columns above:
-    # adding them twice would make every reference to them ambiguous.
-    declared = {f.name for f in base_fields}
-    extra_metadata = [c for c in RAW_METADATA_COLUMNS if c not in declared]
+    # adding them twice would make every reference to them ambiguous (names are compared
+    # lowercase because the pipeline lowercases every column name).
+    declared = {f.name.lower() for f in base_fields}
+    extra_metadata = [c for c in RAW_METADATA_COLUMNS if c.lower() not in declared]
     schema = StructType(base_fields + [StructField(c, StringType()) for c in extra_metadata])
     row = (
         1,
