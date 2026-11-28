@@ -27,10 +27,14 @@ class MetadataTransformer(BaseTransformer):
 
 
 class DropColumnsTransformer(BaseTransformer):
-    """Drops the given columns (ignores any that are absent)."""
+    """Drops the given columns (ignores any that are absent).
 
-    def __init__(self, columns: list[str]):
-        self._columns = columns
+    ``columns`` accepts column names and nested lists of names, so a shared list such as
+    RAW_METADATA_COLUMNS can be combined with extra names: ``["a", RAW_METADATA_COLUMNS]``.
+    """
+
+    def __init__(self, columns: list[str | list[str]]):
+        self._columns = [name for item in columns for name in ([item] if isinstance(item, str) else item)]
 
     def transform(self, df: DataFrame) -> DataFrame:
         present = [c for c in self._columns if c in df.columns]
