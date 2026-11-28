@@ -23,11 +23,11 @@ def test_trusted_schema_contract(spark: SparkSession):
         StructField("firstname", StringType()),
         StructField("lastname", StringType()),
         StructField("phonenumber", StringType()),
-        StructField("HomeOwnerFlag", StringType()),
-        StructField("YearlyIncome", StringType()),
-        StructField("BirthDate", DateType()),
-        StructField("MaritalStatus", StringType()),
-        StructField("Gender", StringType()),
+        StructField("homeownerflag", StringType()),
+        StructField("yearlyincome", StringType()),
+        StructField("birthdate", DateType()),
+        StructField("maritalstatus", StringType()),
+        StructField("gender", StringType()),
     ]
     # Some metadata columns (e.g. YearlyIncome) are also real source columns above:
     # adding them twice would make every reference to them ambiguous.
