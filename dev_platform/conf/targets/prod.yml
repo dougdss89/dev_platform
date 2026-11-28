@@ -20,6 +20,8 @@ targets:
 
     variables:
       catalog: advworks
+      # Landing data comes from dev through Delta Sharing (read-only catalog).
+      landing_catalog: landing_from_dev
 
     permissions:
       - user_name: saldanha.s.douglas@gmail.com
