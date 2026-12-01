@@ -9,6 +9,10 @@ bundle:
   name: advworks_project
   uuid: 3ef93bb8-a5a0-481f-9f94-ee0e41ae0560
 
+# Record every deploy in the bundle deployment history (requires Databricks CLI 1.23.0+, Beta)
+experimental:
+  deployment_history: true
+
 artifacts:
   python_artifact:
     type: whl
